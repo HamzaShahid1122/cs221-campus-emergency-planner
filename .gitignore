@@ -1,0 +1,10 @@
+# Compiled binaries and object files
+*.exe
+*.o
+planner
+CampusPlanner/planner
+CampusPlanner/planner.exe
+
+# IDE / editor artifacts
+.vs/
+build/
