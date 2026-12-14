@@ -2,8 +2,8 @@
 #define GRAPH_H
 
 #include "Structures.h"
-#include "Queue.h"
-#include "Stack.h"
+#include "queue.h"
+#include "stack.h"
 
 class Graph {
 private:
