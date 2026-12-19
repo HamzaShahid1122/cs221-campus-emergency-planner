@@ -1,10 +1,10 @@
 #ifndef LINKED_LIST_H
 #define LINKED_LIST_H
 
-template <typename T>
+template <typename T> //for every data type
 class LinkedList {
 public:
-    struct Node {
+    struct Node { //public because planner uses it to move forward
         T data;
         Node* next;
         Node(const T& v, Node* nxt = nullptr) {
@@ -14,18 +14,18 @@ public:
     };
 
 private:
-    Node* head;
-    Node* tail;
-    int count;
+    Node* head; // private so that chain dont break
+    Node* tail; // easy to add at tail
+    int count; // would have to count every node each time if not for it 
 
 public:
-    LinkedList() {
-        head = nullptr;
+    LinkedList() { // no garbage
+        head = nullptr; 
         tail = nullptr;
         count = 0;
     }
 
-    ~LinkedList() {
+    ~LinkedList() { //clean deletion
         clear();
     }
 
