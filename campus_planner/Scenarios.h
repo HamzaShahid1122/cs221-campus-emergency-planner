@@ -316,6 +316,41 @@ inline int runAllTests()
 	}
 
 	// ---------------------------------------------------------------
+	banner("T16  CANCEL AND REVISE AN ALLOCATION, RECORDS STAY CONSISTENT");
+	// Section 2 of the statement: cancelling or revising an allocation
+	// must not corrupt the records. Cancelling also DELETES a node from
+	// the allocation linked list. A fresh Planner keeps this test apart
+	// from the ones above.
+	{
+		Planner a;
+		a.setVerbosePlan(false);
+		loadCampus(a);
+		a.planEvacuation();
+
+		int recordsStart = a.allocationCount();
+		int unservedAtStart = a.unservedTotal();
+
+		check(a.cancelAllocation(999) == false, "cancelling an allocation that does not exist is refused");
+		check(a.reviseAllocation(1, 100000) == false, "revising to more people than the shelter can hold is refused");
+		check(a.allocationCount() == recordsStart, "the refused requests changed nothing");
+
+		check(a.cancelAllocation(1) == true, "allocation #1 is cancelled");
+		check(a.allocationCount() == recordsStart - 1, "its record was deleted from the linked list");
+		check(a.unservedTotal() > unservedAtStart, "its people are counted as unserved again");
+		check(a.overAllocated() == false, "no shelter is over capacity after the cancel");
+
+		int unservedAfterCancel = a.unservedTotal();
+
+		check(a.reviseAllocation(2, 1) == true, "allocation #2 is revised down to 1 person");
+		check(a.unservedTotal() > unservedAfterCancel, "the people taken out are counted as unserved");
+		check(a.allocationCount() == recordsStart - 1, "revising updated the record, it did not add or delete one");
+		check(a.overAllocated() == false, "no shelter is over capacity after the revise");
+
+		a.reportAssignments();
+		a.reportShelters();
+	}
+
+	// ---------------------------------------------------------------
 	banner("RESULT");
 	cout<<"  passed "<<g_pass<<"   failed "<<g_fail<<"\n";
 	cout<<"==================================================================\n";
