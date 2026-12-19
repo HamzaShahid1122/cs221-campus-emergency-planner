@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <string>
+#include <sstream>
 
 #include "Planner.h"
 #include "Dataset.h"
@@ -47,6 +48,53 @@ inline void banner(const string &title)
 	cout<<"\n==================================================================\n";
 	cout<<"  "<<title<<"\n";
 	cout<<"==================================================================\n";
+}
+
+// ---- added: two helpers for the extra tests T13 to T15 ----
+
+// Runs p.showRoutes(locId), shows the output as usual, and also returns
+// it as text so a test can read numbers out of it.
+inline string routesText(Planner &p, int locId)
+{
+	ostringstream buf;
+	streambuf *old = cout.rdbuf(buf.rdbuf());   // send cout into buf
+	p.showRoutes(locId);
+	cout.rdbuf(old);                            // put cout back
+
+	cout<<buf.str();
+
+	return buf.str();
+}
+
+// The smallest "cost N m" in a route table, or -1 if there is none
+inline int cheapestCost(const string &text)
+{
+	const string key = "cost ";
+	int best = -1;
+	size_t at = text.find(key);
+
+	while (at != string::npos)
+	{
+		int value = 0;
+		size_t i = at + key.size();
+		bool any = false;
+
+		while (i < text.size() && text[i] >= '0' && text[i] <= '9')
+		{
+			value = value * 10 + (text[i] - '0');
+			any = true;
+			i++;
+		}
+
+		if (any && (best == -1 || value < best))
+		{
+			best = value;
+		}
+
+		at = text.find(key, i);
+	}
+
+	return best;
 }
 
 inline int runAllTests()
@@ -190,6 +238,83 @@ inline int runAllTests()
 	check(p.resourcesConsistent(), "every unit and its task still agree");
 	check(p.overAllocated() == false, "no shelter is over capacity");
 	
+	// ===============================================================
+	// ADDED TESTS. T0 to T12 above are unchanged. These three cover what
+	// the statement asks for and the tests above did not show clearly.
+	// They only use the Planner's existing public functions. The route
+	// cost is read from the Planner's own printed route table.
+	// ===============================================================
+
+	// ---------------------------------------------------------------
+	banner("T13  THE SHORTEST ROUTE IS BLOCKED, A LONGER ONE IS FOUND  (statement test 1)");
+	// Workshop's cheapest way out is through Junction H. Block that road
+	// and the route must be recomputed through Junction D, at a higher cost.
+	int unservedStart = p.unservedTotal();
+
+	int costBefore = cheapestCost(routesText(p, 307));
+	cout<<"      Workshop: cheapest route to a shelter before the block = "<<costBefore<<" m\n";
+
+	p.setRoadStatus(307, 408, BLOCKED);
+
+	int costAfter = cheapestCost(routesText(p, 307));
+	cout<<"      Workshop: cheapest route to a shelter after the block  = "<<costAfter<<" m\n";
+
+	check(costBefore > 0, "there was a route before the block");
+	check(costAfter > costBefore, "the route was recomputed and is now longer");
+	check(p.hasPlan(), "the plan was recomputed on its own");
+	check(p.overAllocated() == false, "still no shelter over capacity");
+
+	p.undoLast();
+	check(cheapestCost(routesText(p, 307)) == costBefore, "undo brought the original shortest route back");
+	check(p.undoDepth() == 0, "the road is open again");
+	check(p.unservedTotal() == unservedStart, "the plan is back to what it was");
+
+	// ---------------------------------------------------------------
+	banner("T14  UNSAFE OR FULL SHELTER: THE DECISION IS EXPLAINED  (statement test 2)");
+	// Same situation as T9, but with the explanation switched on, so the
+	// output says WHY each shelter was skipped before another was chosen.
+	{
+		ostringstream buf;
+		streambuf *old = cout.rdbuf(buf.rdbuf());
+		p.setVerbosePlan(true);
+		p.setShelterSafety(202, false);
+		p.setVerbosePlan(false);
+		cout.rdbuf(old);
+
+		string why = buf.str();
+		cout<<why;
+
+		check(why.find("marked UNSAFE") != string::npos, "the output says a shelter was skipped because it is UNSAFE");
+		check(why.find("it is FULL") != string::npos, "the output says a shelter was skipped because it is FULL");
+		check(p.overAllocated() == false, "no other shelter went over capacity");
+	}
+
+	p.undoLast();
+	check(p.undoDepth() == 0, "the shelter is safe again");
+	check(p.unservedTotal() == unservedStart, "the plan is back to what it was");
+
+	// ---------------------------------------------------------------
+	banner("T15  NORMAL SCENARIO: A DRILL IN 3 BUILDINGS");
+	// Everything above was the full emergency (all 8 buildings). The
+	// statement also asks for a normal scenario, so a fresh Planner runs
+	// a small drill: only 3 buildings evacuate and nothing is blocked.
+	{
+		Planner n;
+		loadCampus(n);
+		n.setAllAffected(false);
+		n.setAffected(301, true);
+		n.setAffected(305, true);
+		n.setAffected(307, true);
+		n.setVerbosePlan(true);
+		n.planEvacuation();
+		n.reportAssignments();
+
+		check(n.hasPlan(), "a plan exists");
+		check(n.allocationCount() > 0, "allocations were made");
+		check(n.unservedTotal() == 0, "everybody got a shelter place");
+		check(n.overAllocated() == false, "no shelter is over capacity");
+	}
+
 	// ---------------------------------------------------------------
 	banner("RESULT");
 	cout<<"  passed "<<g_pass<<"   failed "<<g_fail<<"\n";
