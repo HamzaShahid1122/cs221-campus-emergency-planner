@@ -1090,17 +1090,18 @@ class Planner
 					continue;
 				}
 				
-				int left = locs[v].population - locs[v].evacuated;
+				// not named "left": that would hide the std::left manipulator
+				int remaining = locs[v].population - locs[v].evacuated;
 				
-				if (left <= 0)
+				if (remaining <= 0)
 				{
 					continue;
 				}
 				
-				total += left;
+				total += remaining;
 				
 				cout<<"  "<<left<<setw(22)<<nm(v)
-				         <<right<<setw(6)<<left<<" people   reason: ";
+				         <<right<<setw(6)<<remaining<<" people   reason: ";
 				
 				if (iso[v])
 				{

@@ -17,7 +17,7 @@ using namespace std;
   gives the same answer every time.
 
   The six situations the statement names, and where they are tested:
-      blocked shortest route            T10
+      blocked shortest route            T11
       full or unsafe nearest shelter    T9
       incidents with different priority T3
       insufficient rescue resources     T4
@@ -70,8 +70,19 @@ inline int runAllTests()
 	
 	// ---------------------------------------------------------------
 	banner("T1  INVALID INPUT IS REFUSED, NOTHING IS CORRUPTED");
-	check(p.addLocation(301, "Copy", BUILDING, 10) == false, "duplicate location ID refused");
-	check(p.addLocation(999, "Bad", BUILDING, -5) == false, "negative population refused");
+	
+	// A separate Planner, because addLocation is refused once the network
+	// matrix exists. Without this the next two checks would pass for the
+	// wrong reason and prove nothing about the validation.
+	{
+		Planner v;
+		check(v.addLocation(301, "CS Dept", BUILDING, 320) == true, "a valid location is accepted");
+		check(v.addLocation(301, "Copy", BUILDING, 10) == false, "duplicate location ID refused");
+		check(v.addLocation(999, "Bad", BUILDING, -5) == false, "negative population refused");
+		check(v.addLocation(-7, "Bad", BUILDING, 10) == false, "non positive location ID refused");
+		check(v.locationCount() == 1, "only the valid one was stored");
+	}
+	
 	check(p.addRoad(301, 888, 100, 10) == false, "road to a missing location refused");
 	check(p.addShelter(301, 100) == false, "shelter on a non-shelter refused");
 	check(p.registerIncident(600, 301, FIRE, 9, 10) == false, "severity 9 refused");
@@ -103,10 +114,10 @@ inline int runAllTests()
 	
 	// ---------------------------------------------------------------
 	banner("T5  DOUBLE ASSIGNMENT IS IMPOSSIBLE");
-	check(p.manualAssign(504, 1) == false, "a busy unit is refused");
+	check(p.manualAssign(504, 1) == false, "an incident already being handled is refused");
 	check(p.manualAssign(504, 99) == false, "an unknown unit is refused");
 	check(p.manualAssign(999, 1) == false, "an unknown incident is refused");
-	check(p.manualAssign(506, 1) == false, "an incident already being handled is refused");
+	check(p.manualAssign(506, 1) == false, "a completed-or-assigned incident is refused");
 	check(p.resourcesConsistent(), "still consistent");
 	
 	// ---------------------------------------------------------------
@@ -147,7 +158,7 @@ inline int runAllTests()
 	p.reportUnserved();
 	
 	// ---------------------------------------------------------------
-	banner("T10  A BLOCKED ROAD CHANGES THE ROUTES  (statement test 1)");
+	banner("T10  SHELTER CAPACITY CHANGES, AND UNDO IS LIFO");
 	p.setShelterCapacity(201, 10);
 	check(p.undoDepth() == 2, "two changes are on the undo stack");
 	check(p.resourcesConsistent(), "still consistent");
@@ -160,7 +171,7 @@ inline int runAllTests()
 	check(p.undoLast() == false, "nothing left to undo");
 	
 	// ---------------------------------------------------------------
-	banner("T11  A BUILDING IS CUT OFF  (statement test 5)");
+	banner("T11  A BLOCKED ROAD CUTS A BUILDING OFF  (statement tests 1 and 5)");
 	p.setRoadStatus(307, 404, BLOCKED);
 	p.setRoadStatus(307, 408, BLOCKED);
 	p.routeAnalysis();
